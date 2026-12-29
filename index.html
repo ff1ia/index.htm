@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVT Games — منصة الألعاب الاحترافية</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-main: #09090b;
+      --gold: #f59e0b;
+      --gold-soft: #fbbf24;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background:
+        radial-gradient(1000px 460px at 88% -8%, rgba(245, 158, 11, 0.18), transparent 60%),
+        radial-gradient(760px 420px at 12% 14%, rgba(16, 185, 129, 0.06), transparent 62%),
+        var(--bg-main);
+      color: #f4f4f5;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes popFlash {
+      0% { transform: scale(0.96); opacity: 0.4; }
+      60% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .rise-in { animation: riseIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .flash-in { animation: popFlash 0.24s ease-out both; }
+    .evt-card {
+      background: linear-gradient(165deg, rgba(28, 28, 39, 0.96), rgba(10, 10, 15, 0.99));
+      border: 1px solid rgba(245, 158, 11, 0.24);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .evt-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(251, 191, 36, 0.72);
+      box-shadow: 0 16px 32px -16px rgba(245, 158, 11, 0.4);
+    }
+    .press { transition: transform 0.13s ease, filter 0.16s ease, background-color 0.16s ease; }
+    .press:active { transform: scale(0.96); }
+    .ok-glow { box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.75), 0 0 24px rgba(16, 185, 129, 0.32); }
+    .err-glow { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.75), 0 0 24px rgba(239, 68, 68, 0.28); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+  <header class="border-b border-zinc-800/90 bg-zinc-950/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-3.5 py-3 flex items-center justify-between gap-2">
+      <button id="homeBtn" type="button" class="press flex items-center gap-2 text-right cursor-pointer min-w-0">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 text-zinc-950 font-black text-xs flex items-center justify-center shadow-lg shadow-amber-500/25 shrink-0">EVT</span>
+        <div class="truncate">
+          <div class="text-sm sm:text-base font-black text-amber-400 leading-none truncate">EVT Games</div>
+          <div class="text-[10px] sm:text-[11px] text-zinc-400 mt-1 truncate">مرحباً بك يا فهد • منصة الألعاب</div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs shrink-0">
+        <button id="soundBtn" type="button" class="press px-2.5 sm:px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-amber-400 cursor-pointer">
+          الصوت: تشغيل
+        </button>
+        <div class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-zinc-900 border border-amber-500/35 text-amber-300 font-bold">
+          LVL <span id="lvlVal">1</span> • XP <span id="xpVal">0</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-4 py-4 sm:py-5 space-y-4 sm:space-y-5">
+    <!-- شريط الغرف -->
+    <section class="evt-card rounded-2xl p-3 sm:p-3.5 rise-in">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 flex-1 min-w-[230px]">
+          <button id="createRoomBtn" type="button" class="press flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-zinc-950 font-black text-sm cursor-pointer shadow-md shadow-amber-500/20">
+            إنشاء غرفة
+          </button>
+          <button id="toggleJoinBtn" type="button" class="press flex-1 py-2.5 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-900 text-amber-300 border border-amber-500/45 font-bold text-sm cursor-pointer">
+            دخول إلى غرفة
+          </button>
+        </div>
+        <div id="roomStatus" class="hidden items-center gap-3 text-xs bg-zinc-950/90 border border-zinc-800 px-3 py-2 rounded-xl"></div>
+      </div>
+
+      <form id="joinForm" class="hidden mt-3 flex gap-2 rise-in">
+        <input id="roomCodeInput" type="text" placeholder="اكتب رمز الغرفة (مثال: EVT-48)" class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400" />
+        <button type="submit" class="press px-5 py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-sm cursor-pointer">دخول</button>
+      </form>
+    </section>
+
+    <!-- منطقة التطبيق -->
+    <section id="appView" class="evt-card rounded-2xl p-3.5 sm:p-6 rise-in"></section>
+  </main>
+
+  <footer class="border-t border-zinc-800/90 bg-zinc-950/95 py-4 px-4 text-center text-xs text-zinc-400 space-y-1">
+    <div>© 2026 EVT Games. جميع الحقوق محفوظة.</div>
+    <div>Developed &amp; Owned by Fahad Alenezi — فهد العنزي</div>
+    <div>
+      TikTok:
+      <a href="https://www.tiktok.com/@ff1ia" target="_blank" rel="noreferrer" class="text-amber-400 hover:underline font-semibold">@ff1ia</a>
+    </div>
+  </footer>
+
+  <script>
+    const AI_CONFIG = { endpoint: "", timeoutMs: 3500 };
+
+    const GAME_ART = {
+      categories: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M18 44V22l14-6 14 6v22" fill="none" stroke="#fbbf24" stroke-width="2.5"/><circle cx="32" cy="31" r="6" fill="#f59e0b" fill-opacity=".25" stroke="#fbbf24" stroke-width="2"/></svg>`,
+      top10: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M18 44h28M22 44V26h6v18M34 44V18h6v26" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/></svg>`,
+      trivia: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><circle cx="32" cy="32" r="14" fill="none" stroke="#fbbf24" stroke-width="2.5"/><path d="M28 27a4 4 0 1 1 6 3.5c-2 1.2-2 2.5-2 3.5m0 5h.02" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      xo: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M18 18l12 12m0-12L18 30" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="40" r="7" fill="none" stroke="#34d399" stroke-width="3"/></svg>`,
+      geo: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><circle cx="32" cy="32" r="14" fill="none" stroke="#38bdf8" stroke-width="2.5"/><path d="M18 32h28M32 18c5 5 5 23 0 28" fill="none" stroke="#fbbf24" stroke-width="2"/></svg>`,
+      proverbs: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M18 24h28M18 34h20M18 44h14" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/></svg>`,
+      million: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M16 42l6-18 10 9 10-9 6 18H16z" fill="#f59e0b" fill-opacity=".25" stroke="#fbbf24" stroke-width="2.5"/></svg>`,
+      tf: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M17 33l6 6 10-13" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"/><path d="M39 26l9 9m0-9l-9 9" stroke="#f87171" stroke-width="3" stroke-linecap="round"/></svg>`,
+      who: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><circle cx="32" cy="25" r="7" fill="none" stroke="#fbbf24" stroke-width="2.5"/><path d="M20 46c2-7 7-10 12-10s10 3 12 10" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      riddles: `<svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0"><rect width="64" height="64" rx="16" fill="#18181b" stroke="#f59e0b" stroke-opacity=".45"/><path d="M32 16l4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10z" fill="#f59e0b" fill-opacity=".25" stroke="#fbbf24" stroke-width="2"/></svg>`
+    };
+
+    const SECTIONS = [
+      {
+        id: "group",
+        title: "الألعاب الجماعية",
+        subtitle: "مثالية للغرف والجمعات والمنافسة السريعة",
+        badge: "جماعي",
+        games: [
+          { id: "categories", name: "جماد، نبات، حيوان، اسم شخص", tag: "تلقائي" },
+          { id: "top10", name: "TOP 10", tag: "1–5 / 6–10" },
+          { id: "trivia", name: "معلومات عامة", tag: "20 سؤال" }
+        ]
+      },
+      {
+        id: "duel",
+        title: "الألعاب الثنائية",
+        subtitle: "مواجهة مباشرة 1 ضد 1 بالأدوار",
+        badge: "ثنائي",
+        games: [
+          { id: "xo", name: "XO", tag: "AI / ثنائي" },
+          { id: "geo", name: "تحدي الجغرافيا", tag: "20 سؤال" },
+          { id: "proverbs", name: "أكمل المثل", tag: "20 سؤال" }
+        ]
+      },
+      {
+        id: "solo",
+        title: "الألعاب الفردية",
+        subtitle: "اختبر نفسك واجمع XP بدون ضغط",
+        badge: "فردي",
+        games: [
+          { id: "million", name: "من سيربح المليون", tag: "20 سؤال" },
+          { id: "tf", name: "صح أو خطأ", tag: "20 سؤال" },
+          { id: "who", name: "خمن الشخصية", tag: "20 سؤال" },
+          { id: "riddles", name: "ألغاز وذكاء", tag: "20 سؤال" }
+        ]
+      }
+    ];
+
+    const ALL_GAMES = SECTIONS.flatMap(s => s.games);
+
+    const DICTIONARY = {
+      "اسم شخص": {
+        ف: ["فهد", "فيصل", "فاطمة", "فارس", "فرح", "فواز"],
+        ن: ["نورة", "ناصر", "نايف", "ندى", "نواف"],
+        م: ["محمد", "منصور", "مها", "ماجد", "مريم"],
+        س: ["سارة", "سلطان", "سعود", "سلمان", "سالم"],
+        أ: ["احمد", "امل", "انس", "اميرة", "ابراهيم"],
+        ت: ["تميم", "تالا", "تركي", "تسنيم"],
+        ب: ["بدر", "باسم", "بشاير", "بندر"]
+      },
+      "حيوان": {
+        ف: ["فهد", "فيل", "فراشة", "فقمة"],
+        ت: ["تمساح", "ثعلب", "تيس"],
+        م: ["ماعز", "مها", "مهى"],
+        س: ["سنجاب", "سلحفاة", "صقر", "سمك"],
+        أ: ["اسد", "ارنب", "اخطبوط", "ايل"],
+        ن: ["نمر", "نسر", "نحلة", "ناقة"],
+        ب: ["بقرة", "بطة", "بومة", "ببغاء"]
+      },
+      "نبات": {
+        ف: ["فجل", "فراولة", "فلفل", "فول"],
+        ت: ["تفاح", "تين", "تمر", "ترنج"],
+        م: ["موز", "مانجو", "مشمش", "ملوخية", "نعناع"],
+        س: ["سفرجل", "سبانخ", "سمسم", "سدر"],
+        أ: ["ارز", "اناناس", "اجاص"],
+        ن: ["نعناع", "نخيل", "نرجس"],
+        ب: ["برتقال", "بطيخ", "بصل", "باذنجان"]
+      },
+      "جماد": {
+        ف: ["فانوس", "فأس", "فنجان", "فرن"],
+        ت: ["تلفاز", "تابلت", "تمثال", "تاج"],
+        م: ["مفتاح", "مكتب", "مرآة", "مقص", "ملعقة"],
+        س: ["سيارة", "ساعة", "سيف", "سلم", "سبورة"],
+        أ: ["اريكة", "ابرة", "الماس"],
+        ن: ["نافذة", "نظارة", "نرد"],
+        ب: ["باب", "بيت", "بطارية", "برواز", "بالون"]
+      }
+    };
+
+    const CAT_PROMPTS = [
+      { cat: "جماد", letter: "ف" },
+      { cat: "اسم شخص", letter: "ف" },
+      { cat: "حيوان", letter: "ت" },
+      { cat: "نبات", letter: "م" },
+      { cat: "جماد", letter: "س" },
+      { cat: "اسم شخص", letter: "ن" },
+      { cat: "حيوان", letter: "ب" },
+      { cat: "نبات", letter: "ت" }
+    ];
+
+    const TOP10_TOPICS = [
+      {
+        title: "أشهر 10 أشياء في غرفة النوم",
+        criteria: "تصنيف عملي للجلسات (قابل للتحديث)",
+        sourceLabel: "مرجع EVT Games الداخلي",
+        sourceUrl: "https://www.tiktok.com/@ff1ia",
+        updatedAt: "2026-12",
+        items: ["سرير", "مخدة", "بطانية", "دولاب", "مكيف", "لمبة", "جوال", "شاحن", "مرآة", "سجادة"]
+      },
+      {
+        title: "أشهر 10 أكلات يحبها الناس",
+        criteria: "قائمة شعبية للمراجعة",
+        sourceLabel: "مرجع EVT Games الداخلي",
+        sourceUrl: "https://www.tiktok.com/@ff1ia",
+        updatedAt: "2026-12",
+        items: ["بيتزا", "برجر", "كبسة", "شاورما", "مكرونة", "بطاطس", "بروستد", "مندي", "فطيرة", "سوشي"]
+      },
+      {
+        title: "أشهر 10 تطبيقات في الجلسات",
+        criteria: "قائمة منصات شائعة للمراجعة",
+        sourceLabel: "مرجع EVT Games الداخلي",
+        sourceUrl: "https://www.tiktok.com/@ff1ia",
+        updatedAt: "2026-12",
+        items: ["تيك توك", "سناب شات", "يوتيوب", "انستغرام", "واتساب", "ديسكورد", "تليجرام", "اكس", "نتفلكس", "سبوتيفاي"]
+      }
+    ];
+
+    // بنك أسئلة جديد بالكامل (20 سؤالاً لكل لعبة)
+    const QUIZ_BANK = {
+      million: [
+        ["ما هو المعدن السائل في درجة حرارة الغرفة؟", ["الزئبق", "النحاس", "الرصاص", "القصدير"], 0],
+        ["كم عدد قلوب الأخطبوط؟", ["قلب واحد", "قلبان", "3 قلوب", "4 قلوب"], 2],
+        ["أي دولة تضم أكبر عدد من الجزر؟", ["السويد", "إندونيسيا", "الفلبين", "اليابان"], 0],
+        ["ما هو أسرع حيوان بحري؟", ["القرش الأبيض", "سمكة الشراع", "الدلفين", "الحوت القاتل"], 1],
+        ["كم عدد العظام في جسم الإنسان البالغ تقريباً؟", ["186", "206", "226", "246"], 1],
+        ["ما هو الغاز المسؤول عن انتفاخ الخبز في الفرن؟", ["الأكسجين", "ثاني أكسيد الكربون", "النيتروجين", "الهيليوم"], 1],
+        ["أين يقع متحف اللوفر؟", ["لندن", "باريس", "روما", "مدريد"], 1],
+        ["ما هو أطول عظم في جسم الإنسان؟", ["العضد", "الفخذ", "الظنبوب", "الترقوة"], 1],
+        ["أي كوكب يملك أكبر عدد من الأقمار المعروفة؟", ["المشتري", "زحل", "أورانوس", "نبتون"], 1],
+        ["ما هي اللغة الرسمية في البرازيل؟", ["الإسبانية", "البرتغالية", "الفرنسية", "الإيطالية"], 1],
+        ["كم عدد أضلاع المكعب؟", ["8", "10", "12", "14"], 2],
+        ["ما هو الحيوان الذي ينام واقفاً غالباً؟", ["الحصان", "الأسد", "الذئب", "الفهد"], 0],
+        ["أي عنصر يرمز له بـ Au؟", ["الفضة", "الذهب", "الألومنيوم", "الأرجون"], 1],
+        ["ما هي أعمق نقطة في المحيطات؟", ["خندق جاوة", "خندق ماريانا", "خندق بورتوريكو", "حوض الأطلسي"], 1],
+        ["كم عدد أسنان الإنسان البالغ المكتملة؟", ["28", "30", "32", "34"], 2],
+        ["أي قارة لا يمر بها خط الاستواء؟", ["أفريقيا", "آسيا", "أوروبا", "أمريكا الجنوبية"], 2],
+        ["ما هو أصلب مادة طبيعية على الأرض؟", ["الكوارتز", "الماس", "التوباز", "الجرانيت"], 1],
+        ["كم عدد سنوات القرن الواحد؟", ["50", "100", "200", "1000"], 1],
+        ["أي فيتامين ينتجه الجلد عند التعرض للشمس؟", ["فيتامين A", "فيتامين C", "فيتامين D", "فيتامين K"], 2],
+        ["ما هي أكبر صحراء حارة في العالم؟", ["غوبي", "الصحراء الكبرى", "كالاهاري", "أتاكاما"], 1]
+      ],
+      tf: [
+        ["العسل الطبيعي لا يفسد بسهولة عند حفظه جيداً.", ["صح", "خطأ"], 0],
+        ["البرق يحدث قبل سماع الرعد لأن الصوت أسرع من الضوء.", ["صح", "خطأ"], 1],
+        ["زحل يمتلك نظام حلقات واضح حوله.", ["صح", "خطأ"], 0],
+        ["البطريق يعيش في القطب الشمالي بشكل طبيعي.", ["صح", "خطأ"], 1],
+        ["القلب البشري يتكون من أربع حجرات.", ["صح", "خطأ"], 0],
+        ["الماء يتمدد عند التجمد فيصبح أقل كثافة من السائل.", ["صح", "خطأ"], 0],
+        ["أصغر وحدة بناء في الكائن الحي هي الذرة.", ["صح", "خطأ"], 1],
+        ["الألعاب الأولمبية الحديثة بدأت في اليونان.", ["صح", "خطأ"], 0],
+        ["الزئبق موصل جيد للحرارة والكهرباء.", ["صح", "خطأ"], 0],
+        ["التمساح يستطيع إخراج لسانه للخارج مثل الحرباء.", ["صح", "خطأ"], 1],
+        ["الكيلومتر يساوي 1000 متر.", ["صح", "خطأ"], 0],
+        ["القمر يبعد عن الأرض أكثر من الشمس.", ["صح", "خطأ"], 1],
+        ["البومة تستطيع لف رأسها بزاوية واسعة جداً.", ["صح", "خطأ"], 0],
+        ["الحديد عنصر فلزي.", ["صح", "خطأ"], 0],
+        ["نبات الصبار يخزن الماء في ساقه.", ["صح", "خطأ"], 0],
+        ["الضغط الجوي يزداد كلما صعدنا إلى قمة جبل مرتفع.", ["صح", "خطأ"], 1],
+        ["الكمبيوتر يستخدم النظام الثنائي (0 و1) أساساً.", ["صح", "خطأ"], 0],
+        ["الجمَل له سنامان دائماً.", ["صح", "خطأ"], 1],
+        ["الضوء الأبيض يتكون من عدة ألوان.", ["صح", "خطأ"], 0],
+        ["الفضة لها رمز كيميائي Ag.", ["صح", "خطأ"], 0]
+      ],
+      trivia: [
+        ["ما معنى مصطلح Ping في الألعاب الشبكية؟", ["زمن الاستجابة", "دقة الشاشة", "سعة التخزين", "معدل الإطارات"], 0],
+        ["أي جهاز يقرأ رمز QR؟", ["كاميرا الهاتف", "لوحة المفاتيح", "الفأرة", "السماعة"], 0],
+        ["ما هو اسم أكبر قمر لكوكب زحل؟", ["تيتان", "أوروبا", "غانيميد", "آيو"], 0],
+        ["كم عدد لاعبي كرة السلة في الملعب لكل فريق؟", ["5", "6", "7", "11"], 0],
+        ["أي لون ينتج عن مزج الأزرق والأصفر في الضوء؟", ["الأخضر", "البنفسجي", "البرتقالي", "البني"], 0],
+        ["ما هو اسم العملة الرقمية الأشهر؟", ["بيتكوين", "يورو", "ين", "فرنك"], 0],
+        ["كم عدد أضلاع المثلث متساوي الأضلاع؟", ["2", "3", "4", "6"], 1],
+        ["ما هو اسم الصوت الذي يصدره الأسد؟", ["زئير", "صهيل", "نباح", "ثغاء"], 0],
+        ["أي مدينة تُلقب بمدينة الضباب أحياناً؟", ["لندن", "دبي", "القاهرة", "تونس"], 0],
+        ["ما هو الجهاز الذي يحوّل التيار المتردد إلى مستمر؟", ["المقوّم", "المكبر", "الميكروفون", "العدسة"], 0],
+        ["كم عدد أشهر السنة الميلادية؟", ["10", "11", "12", "13"], 2],
+        ["ما هو أسرع وسيلة نقل برية تقليدية في الصحراء؟", ["الإبل", "الدراجة", "العربة", "القارب"], 0],
+        ["أي كوكب يُعرف بتوأم الأرض في الحجم؟", ["الزهرة", "عطارد", "المريخ", "نبتون"], 0],
+        ["ما هو اختصار PDF؟", ["Portable Document Format", "Public Data File", "Print Draft Folder", "Page Design Format"], 0],
+        ["كم عدد أيام شهر فبراير في السنة العادية؟", ["27", "28", "29", "30"], 1],
+        ["ما هو اسم بيت النحل؟", ["خلية", "وكر", "عش", "جحر"], 0],
+        ["أي لغة برمجة تُستخدم أساساً لتنسيق صفحات الويب؟", ["CSS", "SQL", "C++", "Bash"], 0],
+        ["ما هو أكبر عضو داخلي في جسم الإنسان؟", ["الكبد", "المعدة", "الكلية", "الطحال"], 0],
+        ["أي رياضة تستخدم الحلبة والقفازات؟", ["الملاكمة", "التنس", "الجولف", "السباحة"], 0],
+        ["ما هو اسم صغير الحصان؟", ["مهر", "عجل", "حمل", "شبل"], 0]
+      ],
+      proverbs: [
+        ["الكتاب يُقرأ من...", ["عنوانه", "غلافه الأخير", "صفحته الأولى", "فهرسه"], 0],
+        ["الحاجة أم...", ["الاختراع", "السفر", "الخبرة", "الكلام"], 0],
+        ["الصبر مفتاح...", ["الفرج", "النجاح", "الربح", "الأمان"], 0],
+        ["إذا كان الكلام من فضة فالسكوت من...", ["ذهب", "نحاس", "حديد", "لؤلؤ"], 0],
+        ["أكرم الضيف ولو...", ["بكلمة", "بماء", "بخبز", "بابتسامة"], 0],
+        ["الرجاء خير من...", ["اليأس", "الخوف", "الانتظار", "التردد"], 0],
+        ["ما حك جلدك مثل...", ["ظفرك", "ثوبك", "يدك", "كفك"], 0],
+        ["العقل السليم في الجسم...", ["السليم", "القوي", "النشيط", "الكبير"], 0],
+        ["من سار على الدرب...", ["وصل", "سبق", "فاز", "تعلّم"], 0],
+        ["تكرار يعلم...", ["الشطار", "الصغار", "الناس", "الحروف"], 0],
+        ["الطيور على أشكالها...", ["تقع", "تطير", "تغرد", "تهاجر"], 0],
+        ["لا يلدغ المؤمن من جحر...", ["مرتين", "ثلاث مرات", "أبداً", "واحد"], 0],
+        ["رب صدفة خير من...", ["ميعاد", "وعد", "رحلة", "خطوة"], 0],
+        ["الساكت عن الحق شيطان...", ["أخرس", "بعيد", "خائف", "غائب"], 0],
+        ["خير الجليس في الزمان...", ["كتاب", "صديق", "هاتف", "مجلس"], 0],
+        ["إن غداً لناظره...", ["قريب", "بعيد", "واضح", "مشرق"], 0],
+        ["الجار قبل...", ["الدار", "السفر", "الباب", "المال"], 0],
+        ["ما طار طير وارتفع إلا وكما طار...", ["وقع", "عاد", "نزل", "هدأ"], 0],
+        ["العلم في الصغر كالنقش في...", ["الحجر", "الورق", "الرمل", "الخشب"], 0],
+        ["قطرة على قطرة تصير...", ["سيلاً", "بحراً", "نهراً", "غديراً"], 0]
+      ],
+      who: [
+        ["مؤسس علم الجبر واللوغاريتمات؟", ["الخوارزمي", "ابن سينا", "الرازي", "الفارابي"], 0],
+        ["مكتشف الدورة الدموية الصغرى؟", ["ابن النفيس", "جالينوس", "أبقراط", "الزهراوي"], 0],
+        ["مخترع المطبعة الحديثة بالحروف المتحركة؟", ["غوتنبرغ", "تسلا", "ماركوني", "فاراداي"], 0],
+        ["مؤسس شركة سبيس إكس؟", ["إيلون ماسك", "جيف بيزوس", "بيل غيتس", "ستيف جوبز"], 0],
+        ["صاحب لوحة الليلة المرصعة بالنجوم؟", ["فان غوخ", "بيكاسو", "دافنشي", "مونيه"], 0],
+        ["مخترع المصباح الكهربائي التجاري الأشهر؟", ["توماس إديسون", "أوم", "فولت", "أمبير"], 0],
+        ["عالم فيزياء وضع قوانين الحركة الثلاثة؟", ["إسحاق نيوتن", "غاليليو", "كبلر", "بلانك"], 0],
+        ["مؤسس علم البصريات الحديث؟", ["ابن الهيثم", "الكندي", "البيروني", "الطوسي"], 0],
+        ["أول رائد فضاء مشى على سطح القمر؟", ["نيل أرمسترونغ", "باز ألدرين", "يوري غاغارين", "مايكل كولينز"], 0],
+        ["مؤلف ملحمة الإلياذة والأوديسة؟", ["هوميروس", "سقراط", "أفلاطون", "أرسطو"], 0],
+        ["مطور التيار المتناوب الكهربائي؟", ["نيكولا تسلا", "فاراداي", "ماكسويل", "هرتز"], 0],
+        ["مكتشف الأشعة السينية (X-Ray)؟", ["رونتغن", "بكريل", "رذرفورد", "بور"], 0],
+        ["مؤرخ عربي صاحب المقدمة الشهيرة؟", ["ابن خلدون", "الطبري", "المسعودي", "اليعقوبي"], 0],
+        ["مؤسس شركة أمازون؟", ["جيف بيزوس", "مارك زوكربيرغ", "لاري بيج", "سيرجي برين"], 0],
+        ["عالم أحياء وضع نظرية التطور بالانتخاب؟", ["تشارلز داروين", "مندل", "باستور", "لينايوس"], 0],
+        ["مخترع التلغراف اللاسلكي؟", ["ماركوني", "بيل", "مورس", "أرمسترونغ"], 0],
+        ["أول امرأة تفوز بجائزة نوبل؟", ["ماري كوري", "روزاليند", "كلارا", "إيرين"], 0],
+        ["مؤسس علم الكيمياء الحديث في كتاباته؟", ["جابر بن حيان", "لافوازييه", "دالتون", "مندليف"], 0],
+        ["مبتكر لغة C ونظام UNIX (مع فريقه)؟", ["دينيس ريتشي", "لينوس", "ألان تورينغ", "تيم بيرنرز"], 0],
+        ["صاحب رواية البؤساء؟", ["فيكتور هوغو", "تشارلز ديكنز", "تولستوي", "دوستويفسكي"], 0]
+      ],
+      riddles: [
+        ["ما هو الشيء الذي يذهب ولا يرجع؟", ["العمر", "الريح", "الماء", "الصوت"], 0],
+        ["أخضر في الأرض وأسود في السوق وأحمر في البيت؟", ["الشاي", "البن", "الفلفل", "الحناء"], 0],
+        ["ما هو الشيء الذي له أربع أرجل ولا يمشي؟", ["الكرسي", "النمر", "الغزال", "السلحفاة"], 0],
+        ["شيء كلما لمسته صرخ؟", ["الجرس", "الهاتف", "الباب", "الزجاج"], 0],
+        ["ما هو الشيء الذي يكسر بمجرد نطق اسمه؟", ["الصمت", "الزجاج", "الوعد", "السر"], 0],
+        ["له تاج ولا يملك ملكاً؟", ["الأناناس", "الأسد", "النسر", "الجبن"], 0],
+        ["يسكن الجبال ويخاف الشمس؟", ["الثلج", "الصخر", "الذئب", "الكهف"], 0],
+        ["ما هو الشيء الذي يكتب بيد واحدة ويمسح بأصبع؟", ["القلم والسبورة", "اللوحة", "الهاتف", "الدفتر"], 0],
+        ["له فم ولا يتكلم وله سرير ولا ينام؟", ["النهر", "البحر", "الوادي", "الجسر"], 0],
+        ["شيء يمشي على رأسه؟", ["المسمار", "القلم", "الظل", "السهم"], 0],
+        ["ما هو الشهر الذي إذا حذفت وسطه صار فاكهة؟", ["مايو", "أبريل", "مارس", "يونيو"], 0],
+        ["يحمل أثقالاً ولا يستطيع حمل مسمار؟", ["البحر", "الجبل", "القطار", "الجسر"], 0],
+        ["له أذنان ولا يسمع؟", ["الإبريق", "الأرنب", "الثعلب", "الفأر"], 0],
+        ["شيء يبدأ بحرف الميم وينتهي بالميم وله فروع؟", ["المعجم", "الموسم", "المندم", "المعلم"], 0],
+        ["ما هو الشيء الذي لا يبتل أبداً حتى لو دخل الماء؟", ["الضوء", "الورق", "الملح", "القطن"], 0],
+        ["له عيون كثيرة ولا يرى؟", ["الشبكة", "المرآة", "الساعة", "الكاميرا"], 0],
+        ["شيء يأكل ولا يشبع؟", ["النار", "البحر", "الوقت", "الرمل"], 0],
+        ["ما هو الشيء الذي يسبق البرق في الظهور؟", ["الضوء", "الرعد", "المطر", "الريح"], 0],
+        ["له بيت في كل مكان ولا يدخله؟", ["الحلزون", "البريد", "الظل", "الهواء"], 0],
+        ["شيء يزداد كلما وزعته؟", ["العلم", "المال", "الوقت", "الظل"], 0]
+      ],
+      geo: [
+        ["ما هي عاصمة كندا؟", ["أوتاوا", "تورنتو", "فانكوفر", "مونتريال"], 0],
+        ["أي مضيق يفصل آسيا عن أمريكا الشمالية؟", ["بيرينغ", "هرمز", "ملقا", "دובר"], 0],
+        ["ما هي أطول سلسلة جبال فوق سطح الأرض؟", ["الأنديز", "الهملايا", "الروكي", "الألب"], 0],
+        ["عاصمة أستراليا هي؟", ["كانبرا", "سيدني", "ملبورن", "بيرث"], 0],
+        ["أي دولة تطل على بحر قزوين والسوداء؟", ["روسيا", "إسبانيا", "السويد", "البرتغال"], 0],
+        ["عاصمة تونس هي؟", ["تونس", "صفاقس", "سوسة", "القيروان"], 0],
+        ["أي نهر يمر بأكبر عدد من العواصم الأوروبية؟", ["الدانوب", "الراين", "التايمز", "السن"], 0],
+        ["عاصمة كوريا الجنوبية هي؟", ["سول", "بوسان", "إنشيون", "دايغو"], 0],
+        ["ما هي أصغر دولة في العالم مساحة؟", ["الفاتيكان", "موناكو", "سان مارينو", "ليختنشتاين"], 0],
+        ["عاصمة السودان هي؟", ["الخرطوم", "أم درمان", "بورتسودان", "كسلا"], 0],
+        ["أي بحر يقع بين السعودية ومصر؟", ["البحر الأحمر", "البحر المتوسط", "بحر العرب", "بحر قزوين"], 0],
+        ["عاصمة الأرجنتين هي؟", ["بوينس آيرس", "قرطبة", "روساريو", "مندوزا"], 0],
+        ["أي دولة تُعرف بأرض الشمس المشرقة؟", ["اليابان", "الصين", "تايلاند", "فيتنام"], 0],
+        ["عاصمة العراق هي؟", ["بغداد", "البصرة", "أربيل", "الموصل"], 0],
+        ["أين يقع جبل كلمنجارو؟", ["تنزانيا", "كينيا", "إثيوبيا", "أوغندا"], 0],
+        ["عاصمة إسبانيا هي؟", ["مدريد", "برشلونة", "إشبيلية", "فالنسيا"], 0],
+        ["أي دولة تضم قناة السويس؟", ["مصر", "الأردن", "فلسطين", "لبنان"], 0],
+        ["عاصمة الجزائر هي؟", ["الجزائر", "وهران", "قسنطينة", "عنابة"], 0],
+        ["أي محيط يحد المغرب من الغرب؟", ["الأطلسي", "الهندي", "الهادئ", "المتجمد"], 0],
+        ["عاصمة ألمانيا هي؟", ["برلين", "ميونخ", "هامبورغ", "فرانكفورت"], 0]
+      ]
+    };
+
+    const state = {
+      sound: true,
+      xp: 0,
+      room: null,
+      activeGame: null,
+      roundDone: false,
+      lastPoints: 0,
+      timerId: null,
+      autoNextId: null,
+      audioCtx: null,
+      sortMode: "default" // default | shuffle | alpha
+    };
+
+    function getAudioCtx() {
+      if (!state.sound) return null;
+      try {
+        if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (state.audioCtx.state === "suspended") state.audioCtx.resume().catch(() => {});
+        return state.audioCtx;
+      } catch (_) { return null; }
+    }
+
+    function playTone(freq, duration, type = "sine", delay = 0, gainPeak = 0.08) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const start = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    }
+
+    function sfx(kind) {
+      if (!state.sound) return;
+      if (kind === "click") playTone(520, 0.055, "triangle", 0, 0.045);
+      else if (kind === "ok") { playTone(587.33, 0.09, "triangle", 0, 0.075); playTone(880, 0.14, "sine", 0.08, 0.08); }
+      else if (kind === "err") { playTone(260, 0.11, "sawtooth", 0, 0.06); playTone(185, 0.16, "sawtooth", 0.09, 0.06); }
+      else if (kind === "win") { playTone(523.25, 0.1, "triangle", 0, 0.07); playTone(659.25, 0.1, "triangle", 0.09, 0.07); playTone(783.99, 0.22, "triangle", 0.18, 0.08); }
+    }
+
+    function shuffleCopy(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function normalizeAr(t = "") {
+      return t.trim().toLowerCase().replace(/[\u064B-\u065F]/g, "").replace(/^ال/, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ");
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    async function validateSmartCategory(rawText, cat, letter) {
+      const norm = normalizeAr(rawText);
+      const targetLetter = normalizeAr(letter)[0];
+      if (!norm || norm.length < 2) return { ok: false, reason: "كلمة قصيرة جداً." };
+      if (!norm.startsWith(targetLetter)) return { ok: false, reason: `لا تبدأ بحرف (${letter}).` };
+
+      const catDict = DICTIONARY[cat]?.[letter] || [];
+      if (catDict.some(w => normalizeAr(w) === norm)) return { ok: true };
+
+      const otherCats = Object.keys(DICTIONARY).filter(k => k !== cat);
+      const inOther = otherCats.some(other => (DICTIONARY[other]?.[letter] || []).some(w => normalizeAr(w) === norm));
+      if (inOther && cat === "جماد") return { ok: false, reason: `«${rawText.trim()}» ليست جماداً.` };
+
+      if (AI_CONFIG.endpoint) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), AI_CONFIG.timeoutMs);
+        try {
+          const res = await fetch(AI_CONFIG.endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ word: rawText.trim(), category: cat, letter }),
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          if (res.ok) {
+            const data = await res.json();
+            return { ok: Boolean(data.valid), reason: data.reason || "رفضه التحقق الذكي." };
+          }
+        } catch (_) { clearTimeout(t); }
+      }
+
+      if (!/^[\u0621-\u064A\s]+$/.test(norm)) return { ok: false, reason: "أدخل كلمة عربية صحيحة." };
+      return { ok: false, reason: `غير مؤكدة في «${cat}» بحرف (${letter}).` };
+    }
+
+    function clearTimers() {
+      if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+      if (state.autoNextId) { clearTimeout(state.autoNextId); state.autoNextId = null; }
+    }
+
+    const appView = document.getElementById("appView");
+    const roomStatus = document.getElementById("roomStatus");
+    const joinForm = document.getElementById("joinForm");
+    const xpVal = document.getElementById("xpVal");
+    const lvlVal = document.getElementById("lvlVal");
+
+    function renderRoomBar() {
+      xpVal.textContent = state.xp;
+      lvlVal.textContent = Math.floor(state.xp / 100) + 1;
+      if (!state.room) {
+        roomStatus.classList.add("hidden");
+        roomStatus.classList.remove("flex");
+        return;
+      }
+      roomStatus.classList.remove("hidden");
+      roomStatus.classList.add("flex");
+      roomStatus.innerHTML = `
+        <span>الرمز: <strong class="text-amber-400">${state.room.code}</strong></span>
+        <button id="copyCodeBtn" type="button" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-300 cursor-pointer">نسخ</button>
+        <span>أنت: <strong>${state.room.scores.you}</strong></span>
+        <span>خصمك: <strong>${state.room.scores.rival}</strong></span>
+        <button id="leaveRoomBtn" type="button" class="text-red-400 hover:text-red-300 font-bold cursor-pointer">خروج</button>
+      `;
+      document.getElementById("copyCodeBtn").onclick = () => { sfx("click"); navigator.clipboard?.writeText(state.room.code).catch(() => {}); };
+      document.getElementById("leaveRoomBtn").onclick = () => { sfx("click"); clearTimers(); state.room = null; state.activeGame = null; state.roundDone = false; render(); };
+    }
+
+    function finishGame(pts) {
+      clearTimers();
+      sfx("win");
+      state.lastPoints = pts;
+      state.xp += pts;
+      state.roundDone = true;
+      if (state.room) state.room.scores[state.room.picker] = (state.room.scores[state.room.picker] || 0) + pts;
+      render();
+    }
+
+    function sortSectionGames(games) {
+      if (state.sortMode === "shuffle") return shuffleCopy(games);
+      if (state.sortMode === "alpha") return games.slice().sort((a, b) => a.name.localeCompare(b.name, "ar"));
+      return games;
+    }
+
+    function render() {
+      clearTimers();
+      renderRoomBar();
+
+      if (state.roundDone) {
+        appView.innerHTML = `
+          <div class="text-center space-y-4 py-6 rise-in">
+            <h2 class="text-2xl font-black text-amber-400">انتهت اللعبة!</h2>
+            <p class="text-sm text-zinc-300">نقاط الجولة: <strong class="text-emerald-400">+${state.lastPoints}</strong></p>
+            <div class="flex flex-wrap gap-3 justify-center">
+              <button id="continueBtn" type="button" class="press px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm cursor-pointer">إكمال اللعب</button>
+              <button id="replaySameBtn" type="button" class="press px-6 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 font-bold text-sm cursor-pointer">العب من جديد</button>
+              <button id="exitBtn" type="button" class="press px-6 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-300 font-bold text-sm cursor-pointer">خروج</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("continueBtn").onclick = () => { sfx("click"); state.roundDone = false; state.activeGame = null; if (state.room) state.room.picker = state.room.picker === "you" ? "rival" : "you"; render(); };
+        document.getElementById("replaySameBtn").onclick = () => { sfx("click"); state.roundDone = false; render(); };
+        document.getElementById("exitBtn").onclick = () => { sfx("click"); state.roundDone = false; state.activeGame = null; state.room = null; render(); };
+        return;
+      }
+
+      if (!state.activeGame) {
+        const turnBadge = state.room
+          ? `<span class="text-xs px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold">${state.room.picker === "you" ? "دورك تختار اللعبة" : "دور خصمك يختار اللعبة"}</span>`
+          : "";
+        appView.innerHTML = `
+          <div class="space-y-5 rise-in">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3.5">
+              <div>
+                <h1 class="text-xl font-black">أقسام EVT Games</h1>
+                <p class="text-xs text-zinc-400 mt-0.5">جماعية • ثنائية • فردية — توزيع ثنائي مرتب</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                ${turnBadge}
+                <button data-sort="default" type="button" class="sort-btn press px-2.5 py-1.5 rounded-xl cursor-pointer ${state.sortMode === "default" ? "bg-amber-500 text-zinc-950 font-black" : "bg-zinc-950 border border-zinc-800 text-zinc-300"}">افتراضي</button>
+                <button data-sort="shuffle" type="button" class="sort-btn press px-2.5 py-1.5 rounded-xl cursor-pointer ${state.sortMode === "shuffle" ? "bg-amber-500 text-zinc-950 font-black" : "bg-zinc-950 border border-zinc-800 text-zinc-300"}">عشوائي</button>
+                <button data-sort="alpha" type="button" class="sort-btn press px-2.5 py-1.5 rounded-xl cursor-pointer ${state.sortMode === "alpha" ? "bg-amber-500 text-zinc-950 font-black" : "bg-zinc-950 border border-zinc-800 text-zinc-300"}">أبجدي</button>
+              </div>
+            </div>
+
+            ${SECTIONS.map(sec => {
+              const ordered = sortSectionGames(sec.games);
+              return `
+                <section class="space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 class="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2">
+                        <span>${sec.title}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300">${sec.badge}</span>
+                      </h2>
+                      <p class="text-[11px] text-zinc-400">${sec.subtitle}</p>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                    ${ordered.map(g => `
+                      <button data-game="${g.id}" type="button" class="game-card evt-card press p-2.5 sm:p-3.5 rounded-2xl text-right flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 cursor-pointer">
+                        <div class="flex items-center justify-between w-full sm:w-auto gap-2">
+                          ${GAME_ART[g.id] || ""}
+                          <span class="sm:hidden px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-black text-[11px]">ابدأ</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                          <div class="font-bold text-xs sm:text-sm text-zinc-100 leading-snug line-clamp-2">${g.name}</div>
+                          <div class="text-[10px] sm:text-xs text-zinc-400 mt-0.5 truncate">${g.tag}</div>
+                        </div>
+                        <span class="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 font-black text-xs shrink-0">ابدأ</span>
+                      </button>
+                    `).join("")}
+                  </div>
+                </section>
+              `;
+            }).join("")}
+          </div>
+        `;
+        document.querySelectorAll(".sort-btn").forEach(btn => {
+          btn.onclick = () => { sfx("click"); state.sortMode = btn.dataset.sort; render(); };
+        });
+        document.querySelectorAll(".game-card").forEach(btn => {
+          btn.onclick = () => { sfx("click"); state.activeGame = btn.dataset.game; render(); };
+        });
+        return;
+      }
+
+      const gameMeta = ALL_GAMES.find(g => g.id === state.activeGame);
+      appView.innerHTML = `
+        <div class="space-y-4 rise-in">
+          <div class="flex items-center justify-between border-b border-zinc-800 pb-3 gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${GAME_ART[gameMeta.id] || ""}
+              <h2 class="font-black text-amber-400 text-sm sm:text-base truncate">${gameMeta.name}</h2>
+            </div>
+            <button id="backGamesBtn" type="button" class="press text-xs px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 cursor-pointer shrink-0">رجوع للألعاب</button>
+          </div>
+          <div id="gameMount"></div>
+        </div>
+      `;
+      document.getElementById("backGamesBtn").onclick = () => { sfx("click"); state.activeGame = null; render(); };
+
+      if (state.activeGame === "categories") mountCategories();
+      else if (state.activeGame === "top10") mountTop10();
+      else if (state.activeGame === "xo") mountXO();
+      else mountQuiz(state.activeGame);
+    }
+
+    function mountCategories() {
+      const mount = document.getElementById("gameMount");
+      const prompts = shuffleCopy(CAT_PROMPTS);
+      let round = 0, score = 0, timeLeft = 15, feedback = null, locked = false, used = new Set();
+
+      const startTimer = () => {
+        if (state.timerId) clearInterval(state.timerId);
+        timeLeft = 15;
+        state.timerId = setInterval(() => {
+          if (locked) return;
+          timeLeft--;
+          const el = document.getElementById("catTimer");
+          if (el) el.textContent = timeLeft;
+          if (timeLeft <= 0) {
+            locked = true;
+            sfx("err");
+            feedback = { ok: false, text: "انتهى الوقت! انتقال تلقائي..." };
+            draw(); scheduleNext();
+          }
+        }, 1000);
+      };
+
+      const scheduleNext = () => {
+        if (state.autoNextId) clearTimeout(state.autoNextId);
+        state.autoNextId = setTimeout(() => {
+          feedback = null; locked = false;
+          if (round + 1 >= prompts.length) { finishGame(score); return; }
+          round++; draw(); startTimer();
+        }, 1150);
+      };
+
+      const draw = () => {
+        const p = prompts[round];
+        mount.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>السؤال: <strong>${round + 1} / ${prompts.length}</strong></span>
+              <span>الوقت: <strong id="catTimer" class="text-amber-400">${timeLeft}</strong>ث</span>
+              <span>النقاط: <strong class="text-emerald-400">${score}</strong></span>
+            </div>
+            <div class="bg-zinc-950 border border-amber-500/25 rounded-2xl p-4 text-center">
+              <div class="text-xs text-zinc-400">يتغير السؤال تلقائياً بعد كل إجابة</div>
+              <div class="text-xl font-black text-amber-400 mt-1">${p.cat} بحرف (${p.letter})</div>
+            </div>
+            <form id="catForm" class="flex gap-2">
+              <input id="catInput" ${locked ? "disabled" : ""} autofocus class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-amber-400 disabled:opacity-60" placeholder="اكتب ${p.cat} يبدأ بحرف ${p.letter}..." />
+              <button ${locked ? "disabled" : ""} class="press px-5 py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-sm cursor-pointer disabled:opacity-60">${locked ? "..." : "إرسال"}</button>
+            </form>
+            ${feedback ? `<div class="flash-in p-3.5 rounded-xl text-sm border font-bold ${feedback.ok ? "bg-emerald-950/65 border-emerald-500 text-emerald-200 ok-glow" : "bg-red-950/65 border-red-500 text-red-200 err-glow"}">${feedback.text}</div>` : ""}
+          </div>
+        `;
+        document.getElementById("catForm").onsubmit = async (e) => {
+          e.preventDefault();
+          if (locked) return;
+          const raw = document.getElementById("catInput").value;
+          const norm = normalizeAr(raw);
+          if (!norm) return;
+          locked = true;
+          if (used.has(norm)) { sfx("err"); feedback = { ok: false, text: "مكررة! انتقال تلقائي..." }; draw(); scheduleNext(); return; }
+          draw();
+          const res = await validateSmartCategory(raw, p.cat, p.letter);
+          if (res.ok) { used.add(norm); const pts = 10 + Math.max(0, Math.floor(timeLeft / 3)); score += pts; sfx("ok"); feedback = { ok: true, text: `صحيحة! «${raw.trim()}» (+${pts})` }; }
+          else { sfx("err"); feedback = { ok: false, text: `خاطئة: ${res.reason}` }; }
+          draw(); scheduleNext();
+        };
+      };
+      draw(); startTimer();
+    }
+
+    function mountTop10() {
+      const mount = document.getElementById("gameMount");
+      let topicIdx = 0, found = [], lives = 5, msg = "", suggestion = null;
+
+      const draw = () => {
+        const topic = TOP10_TOPICS[topicIdx];
+        const gameOver = lives <= 0 || found.length === topic.items.length;
+        mount.innerHTML = `
+          <div class="space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div>
+                <h3 class="font-black text-amber-400">${topic.title}</h3>
+                <div class="text-[11px] text-zinc-400 mt-0.5">
+                  المعيار: ${topic.criteria} • آخر تحديث: ${topic.updatedAt} •
+                  <a href="${topic.sourceUrl}" target="_blank" rel="noreferrer" class="text-amber-300 hover:underline">${topic.sourceLabel}</a>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span>المحاولات: <strong class="text-red-400">${lives} / 5</strong></span>
+                <span>النتيجة: <strong class="text-emerald-400">${found.length}/10</strong></span>
+              </div>
+            </div>
+            <form id="t10Form" class="flex gap-2">
+              <input id="t10Input" ${gameOver ? "disabled" : ""} class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-amber-400 disabled:opacity-50" placeholder="اكتب إجابتك هنا..." />
+              <button ${gameOver ? "disabled" : ""} class="press px-5 py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-sm cursor-pointer disabled:opacity-50">إرسال</button>
+            </form>
+            ${suggestion ? `<div class="flash-in p-3 rounded-xl bg-amber-950/50 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-sm"><span>هل تقصد <strong>«${suggestion.item}»</strong>؟</span><div class="flex gap-2"><button id="sugYes" type="button" class="px-3 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-bold text-xs cursor-pointer">نعم</button><button id="sugNo" type="button" class="px-3 py-1 rounded-lg bg-zinc-800 text-zinc-200 font-bold text-xs cursor-pointer">لا</button></div></div>` : ""}
+            ${msg ? `<p class="text-xs text-zinc-300">${msg}</p>` : ""}
+            <div class="grid grid-cols-2 grid-rows-5 grid-flow-col gap-2">
+              ${topic.items.map((item, i) => {
+                const isFound = found.includes(i);
+                const missed = gameOver && !isFound;
+                const cls = isFound ? "bg-emerald-950/60 border-emerald-500 text-emerald-200 ok-glow" : missed ? "bg-red-950/60 border-red-500 text-red-200 err-glow" : "bg-zinc-950 border-zinc-800 text-zinc-400";
+                return `<div class="px-3 py-2.5 rounded-xl border text-xs sm:text-sm flex items-center justify-between ${cls}"><span class="font-black text-amber-400">${i + 1}</span><span>${isFound || missed ? item : "••••••"}</span></div>`;
+              }).join("")}
+            </div>
+            <div class="flex gap-2">
+              <button id="t10Switch" type="button" class="press flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 font-bold text-sm cursor-pointer">موضوع آخر</button>
+              ${gameOver ? `<button id="t10Finish" type="button" class="press flex-1 py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-sm cursor-pointer">حفظ النتيجة</button>` : ""}
+            </div>
+          </div>
+        `;
+        document.getElementById("t10Form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (gameOver) return;
+          const norm = normalizeAr(document.getElementById("t10Input").value);
+          if (!norm) return;
+          const exactIdx = topic.items.findIndex(x => normalizeAr(x) === norm);
+          if (exactIdx !== -1) {
+            if (!found.includes(exactIdx)) { found.push(exactIdx); sfx("ok"); msg = `ممتاز! لقيت «${topic.items[exactIdx]}».`; }
+            else { sfx("err"); msg = "مكررة!"; }
+            suggestion = null; draw(); return;
+          }
+          const nearIdx = topic.items.findIndex((x, idx) => !found.includes(idx) && levenshtein(normalizeAr(x), norm) === 1);
+          if (nearIdx !== -1) { suggestion = { idx: nearIdx, item: topic.items[nearIdx] }; sfx("click"); draw(); return; }
+          lives--; sfx("err"); msg = "غير موجودة في القائمة."; draw();
+        });
+        document.getElementById("sugYes")?.addEventListener("click", () => { found.push(suggestion.idx); suggestion = null; sfx("ok"); msg = "تم الاعتماد."; draw(); });
+        document.getElementById("sugNo")?.addEventListener("click", () => { suggestion = null; lives--; sfx("err"); msg = "تم تسجيل محاولة خاطئة."; draw(); });
+        document.getElementById("t10Switch").onclick = () => { sfx("click"); topicIdx = (topicIdx + 1) % TOP10_TOPICS.length; found = []; lives = 5; msg = ""; suggestion = null; draw(); };
+        document.getElementById("t10Finish")?.addEventListener("click", () => finishGame(found.length * 10));
+      };
+      draw();
+    }
+
+    function mountXO() {
+      const mount = document.getElementById("gameMount");
+      let board = Array(9).fill(null), turn = "X", mode = "ai";
+      const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      const getWinner = () => {
+        for (const [a,b,c] of lines) if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+        return board.every(Boolean) ? "DRAW" : null;
+      };
+      const aiMove = () => {
+        const empty = board.map((v, i) => (v ? null : i)).filter(v => v !== null);
+        if (!empty.length) return;
+        for (const mark of ["O", "X"]) {
+          for (const [a,b,c] of lines) {
+            const line = [board[a], board[b], board[c]];
+            if (line.filter(x => x === mark).length === 2 && line.includes(null)) { board[[a,b,c][line.indexOf(null)]] = "O"; return; }
+          }
+        }
+        board[board[4] ? empty[Math.floor(Math.random() * empty.length)] : 4] = "O";
+      };
+      const draw = () => {
+        const w = getWinner();
+        mount.innerHTML = `
+          <div class="space-y-4 max-w-xs mx-auto text-center">
+            <div class="flex gap-2 justify-center text-xs">
+              <button id="modeAi" type="button" class="press px-3 py-1.5 rounded-xl cursor-pointer ${mode === "ai" ? "bg-amber-500 text-zinc-950 font-black" : "bg-zinc-800"}">ضد AI</button>
+              <button id="modePvp" type="button" class="press px-3 py-1.5 rounded-xl cursor-pointer ${mode === "pvp" ? "bg-amber-500 text-zinc-950 font-black" : "bg-zinc-800"}">لاعبان</button>
+            </div>
+            <div class="text-sm font-bold text-amber-400">${w === "DRAW" ? "تعادل!" : w ? `الفائز: ${w}` : `الدور على: ${turn}`}</div>
+            <div class="grid grid-cols-3 gap-2">
+              ${board.map((c, i) => `<button data-i="${i}" type="button" class="xo-cell press h-20 rounded-2xl bg-zinc-950 border border-zinc-700 hover:border-amber-400 text-2xl font-black cursor-pointer ${c === "X" ? "text-amber-400" : "text-emerald-400"}">${c || ""}</button>`).join("")}
+            </div>
+            <div class="flex gap-2">
+              <button id="xoReset" type="button" class="press flex-1 py-2 rounded-xl bg-zinc-800 text-sm font-bold cursor-pointer">إعادة</button>
+              ${w ? `<button id="xoSave" type="button" class="press flex-1 py-2 rounded-xl bg-amber-500 text-zinc-950 text-sm font-black cursor-pointer">حفظ النتيجة</button>` : ""}
+            </div>
+          </div>
+        `;
+        document.getElementById("modeAi").onclick = () => { sfx("click"); mode = "ai"; board = Array(9).fill(null); turn = "X"; draw(); };
+        document.getElementById("modePvp").onclick = () => { sfx("click"); mode = "pvp"; board = Array(9).fill(null); turn = "X"; draw(); };
+        document.querySelectorAll(".xo-cell").forEach(btn => {
+          btn.onclick = () => {
+            const i = Number(btn.dataset.i);
+            if (board[i] || getWinner()) return;
+            board[i] = turn; sfx("click");
+            if (!getWinner() && mode === "ai") { aiMove(); turn = "X"; } else { turn = turn === "X" ? "O" : "X"; }
+            draw();
+          };
+        });
+        document.getElementById("xoReset").onclick = () => { sfx("click"); board = Array(9).fill(null); turn = "X"; draw(); };
+        document.getElementById("xoSave")?.addEventListener("click", () => finishGame(w === "X" ? 30 : 10));
+      };
+      draw();
+    }
+
+    function mountQuiz(kind) {
+      const rawPool = QUIZ_BANK[kind] || QUIZ_BANK.trivia;
+      const qs = shuffleCopy(rawPool).map(([q, options, answer], i) => ({ q: `(${i + 1}) ${q}`, options, answer }));
+      const mount = document.getElementById("gameMount");
+      let idx = 0, picked = null, score = 0;
+
+      const draw = () => {
+        const q = qs[idx];
+        mount.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between text-xs text-zinc-400">
+              <span>سؤال ${idx + 1} / ${qs.length}</span>
+              <span>النقاط: <strong class="text-emerald-400">${score}</strong></span>
+            </div>
+            <h3 class="text-lg font-bold">${q.q}</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${q.options.map((opt, i) => {
+                let cls = "bg-zinc-950 border-zinc-800 hover:border-amber-400";
+                if (picked !== null) {
+                  if (i === q.answer) cls = "bg-emerald-950/70 border-emerald-500 text-emerald-200 ok-glow";
+                  else if (i === picked) cls = "bg-red-950/70 border-red-500 text-red-200 err-glow";
+                  else cls = "bg-red-950/25 border-red-900/60 text-red-300/70";
+                }
+                return `<button data-opt="${i}" type="button" class="q-opt press p-3.5 rounded-xl border text-right font-semibold text-sm cursor-pointer ${cls}">${opt}</button>`;
+              }).join("")}
+            </div>
+            ${picked !== null ? `<button id="qNext" type="button" class="press w-full py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-sm cursor-pointer">${idx + 1 >= qs.length ? "إنهاء الجولة" : "التالي"}</button>` : ""}
+          </div>
+        `;
+        document.querySelectorAll(".q-opt").forEach(btn => {
+          btn.onclick = () => {
+            if (picked !== null) return;
+            picked = Number(btn.dataset.opt);
+            const ok = picked === q.answer;
+            if (ok) score += 10;
+            sfx(ok ? "ok" : "err"); draw();
+          };
+        });
+        document.getElementById("qNext")?.addEventListener("click", () => {
+          sfx("click");
+          if (idx + 1 >= qs.length) finishGame(score);
+          else { idx++; picked = null; draw(); }
+        });
+      };
+      draw();
+    }
+
+    document.getElementById("createRoomBtn").onclick = () => { sfx("click"); state.room = { code: `EVT-${Math.floor(10 + Math.random() * 89)}`, picker: "you", scores: { you: 0, rival: 0 } }; state.activeGame = null; state.roundDone = false; render(); };
+    document.getElementById("toggleJoinBtn").onclick = () => { sfx("click"); joinForm.classList.toggle("hidden"); };
+    joinForm.onsubmit = (e) => {
+      e.preventDefault();
+      const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
+      if (!code) return;
+      sfx("click");
+      state.room = { code, picker: "rival", scores: { you: 0, rival: 0 } };
+      state.activeGame = null; state.roundDone = false; joinForm.classList.add("hidden"); render();
+    };
+    document.getElementById("homeBtn").onclick = () => { sfx("click"); state.activeGame = null; state.roundDone = false; render(); };
+    document.getElementById("soundBtn").onclick = (e) => { state.sound = !state.sound; e.target.textContent = `الصوت: ${state.sound ? "تشغيل" : "إيقاف"}`; if (state.sound) sfx("click"); };
+
+    render();
+  </script>
+</body>
+</html>
